@@ -1,0 +1,11 @@
+---
+# Endpoints scanned by cert_expiry_jira.yml (set on the EDA activation or Controller survey).
+cert_monitor_endpoints:
+  - host: www.redhat.com
+    port: 443
+  - host: github.com
+    port: 443
+
+cert_monitor_delay: 86400
+cert_monitor_warn_days: 30
+cert_webhook_port: 5000

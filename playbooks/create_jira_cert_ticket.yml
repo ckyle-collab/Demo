@@ -1,0 +1,83 @@
+---
+- name: Create Jira ticket for expiring certificate
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    jira_project: "{{ jira_project_key | default('OPS') }}"
+    jira_issuetype: "{{ jira_issue_type | default('Task') }}"
+    jira_cloud: "{{ jira_is_cloud | default(true) | bool }}"
+
+  tasks:
+    - name: Validate Jira and certificate inputs
+      ansible.builtin.assert:
+        that:
+          - jira_uri is defined and jira_uri | length > 0
+          - jira_username is defined and jira_username | length > 0
+          - jira_api_token is defined and jira_api_token | length > 0
+          - cert_days_left is defined
+          - cert_host | default('') | length > 0 or cert_subject | default('') | length > 0
+        fail_msg: >-
+          Set Jira credentials on the job template and pass certificate fields
+          from the rulebook (cert_host, cert_days_left, etc.).
+
+    - name: Build Jira summary and deduplication label
+      ansible.builtin.set_fact:
+        cert_ticket_label: "cert-expiry-{{ cert_host | default(cert_subject) | regex_replace('[^A-Za-z0-9.-]+', '-') }}"
+        cert_ticket_summary: >-
+          Certificate expiring in {{ cert_days_left }} days:
+          {{ cert_subject | default(cert_host, true) }}
+
+    - name: Search for an open duplicate ticket
+      community.general.jira:
+        uri: "{{ jira_uri }}"
+        username: "{{ jira_username }}"
+        password: "{{ jira_api_token }}"
+        cloud: "{{ jira_cloud }}"
+        operation: search
+        project: "{{ jira_project }}"
+        jql: >-
+          project = {{ jira_project }} AND labels = "{{ cert_ticket_label }}"
+          AND statusCategory != Done
+      register: cert_existing_issues
+      failed_when: false
+
+    - name: Skip when an open ticket already exists
+      when: cert_existing_issues.meta.issues | default([]) | length > 0
+      ansible.builtin.debug:
+        msg: >-
+          Open Jira issue already exists:
+          {{ cert_existing_issues.meta.issues[0].key }}
+
+    - name: Create Jira ticket for expiring certificate
+      when: cert_existing_issues.meta.issues | default([]) | length == 0
+      community.general.jira:
+        uri: "{{ jira_uri }}"
+        username: "{{ jira_username }}"
+        password: "{{ jira_api_token }}"
+        cloud: "{{ jira_cloud }}"
+        operation: create
+        project: "{{ jira_project }}"
+        issuetype: "{{ jira_issuetype }}"
+        summary: "{{ cert_ticket_summary }}"
+        description: |
+          Automated certificate expiry alert from Event-Driven Ansible.
+
+          Host: {{ cert_host | default('n/a') }}
+          URL: {{ cert_url | default('n/a') }}
+          Subject: {{ cert_subject | default('n/a') }}
+          Days until expiration: {{ cert_days_left }}
+          Not after: {{ cert_not_after | default('n/a') }}
+          Event source: {{ cert_event_source | default('unknown') }}
+        fields:
+          labels:
+            - "{{ cert_ticket_label }}"
+            - cert-expiry
+            - eda-demo
+      register: cert_jira_issue
+
+    - name: Show new issue key
+      when: cert_jira_issue is changed
+      ansible.builtin.debug:
+        msg: "Created Jira issue {{ cert_jira_issue.meta.key }}"
