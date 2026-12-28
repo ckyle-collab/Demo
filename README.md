@@ -19,7 +19,8 @@ Git project layout for **Ansible Automation Platform** Automation Decisions (EDA
         │       └── cert_expiry_check.py
         └── rulebooks/
             ├── demo_controller_rulebook.yml
-            └── cert_expiry_jira.yml
+            ├── cert_expiry_jira.yml
+            └── cert_expiry_webhook_demo.yml
 ```
 
 Do not add a legacy top-level `rulebooks/` directory if `extensions/eda/rulebooks/` exists — EDA only imports from the extensions path when both are present.
@@ -46,7 +47,30 @@ Rules (both require `days_left <= 7`):
 
 Action: `run_job_template` → **Create Jira Certificate Ticket** (`playbooks/create_jira_cert_ticket.yml`).
 
+### `cert_expiry_webhook_demo.yml` (no Jira)
+
+Webhook-only demo for live presentations: uses **`de-minimal`** (no custom event-source plugin). Fires when `days_left <= 7` and runs job template **Certificate Expiry Demo** (`playbooks/cert_expiry_demo_action.yml`) — green job, debug output only.
+
 For managed activations, use `run_job_template` (not `run_playbook`). See [ansible-rulebook actions](https://ansible.readthedocs.io/projects/rulebook/en/latest/actions.html).
+
+## Demo without Jira (recommended walkthrough)
+
+1. **Controller** — After syncing this project, create job template **Certificate Expiry Demo**:
+   - Playbook: `playbooks/cert_expiry_demo_action.yml`
+   - Inventory: localhost / same inventory you use for other demos
+   - Organization: **Default**
+   - No Jira extra variables required
+2. **Automation Decisions** — Sync project → **Activation**:
+   - Rulebook: `cert_expiry_webhook_demo.yml`
+   - Inventory: `inventory.yml`
+   - Decision environment: **`de-minimal`**
+   - Controller credential attached → start activation
+3. **Send a test event** — POST [`examples/cert_expiring_webhook.json`](examples/cert_expiring_webhook.json) to the webhook:
+   - **Local `ansible-rulebook`:** `curl -H "Content-Type: application/json" -X POST http://127.0.0.1:5000/ -d @examples/cert_expiring_webhook.json`
+   - **AAP:** use your activation **Event stream** URL (Automation Decisions → Event streams) and the same JSON body
+4. **Confirm** — Activation logs show rule **Webhook certificate expires within 7 days**; Controller job **Certificate Expiry Demo** succeeds with certificate details in the output.
+
+To use the full `cert_expiry_jira.yml` rulebook without Jira, point **Create Jira Certificate Ticket** at `playbooks/cert_expiry_demo_action.yml` temporarily, or leave Jira vars unset and accept a failed job after the rule fires.
 
 ## Certificate monitoring variables
 
