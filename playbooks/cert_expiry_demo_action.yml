@@ -1,0 +1,27 @@
+---
+# Used for EDA demos without Jira credentials. Shows payload from the rulebook.
+- name: Certificate expiry demo action (no Jira)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  tasks:
+    - name: Validate certificate fields from EDA
+      ansible.builtin.assert:
+        that:
+          - cert_days_left is defined
+          - cert_host | default('') | length > 0 or cert_subject | default('') | length > 0
+        fail_msg: >-
+          Rulebook should pass cert_host or cert_subject and cert_days_left via run_job_template.
+
+    - name: Demo — certificate within 7 days would open a Jira ticket
+      ansible.builtin.debug:
+        msg:
+          - "EDA rule matched: certificate expires within 7 days"
+          - "Host: {{ cert_host | default('n/a') }}"
+          - "Subject: {{ cert_subject | default('n/a') }}"
+          - "URL: {{ cert_url | default('n/a') }}"
+          - "Days left: {{ cert_days_left }}"
+          - "Not after: {{ cert_not_after | default('n/a') }}"
+          - "Source: {{ cert_event_source | default('unknown') }}"
+          - "In production, set Jira extra vars and use create_jira_cert_ticket.yml"

@@ -1,0 +1,8 @@
+{
+  "event_type": "cert_expiring",
+  "host": "demo.example.com",
+  "subject": "CN=demo.example.com",
+  "days_left": 5,
+  "not_after": "Jan  2 12:00:00 2027 GMT",
+  "url": "https://demo.example.com"
+}

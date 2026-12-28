@@ -1,0 +1,29 @@
+---
+# Demo rulebook: webhook only, no custom cert_expiry_check plugin (works with de-minimal).
+- name: Certificate expiry webhook demo
+  hosts: all
+  sources:
+    - ansible.eda.webhook:
+        host: 0.0.0.0
+        port: "{{ cert_webhook_port | default(5000) }}"
+
+  rules:
+    - name: Webhook certificate expires within 7 days
+      condition: >
+        event.payload is defined and
+        event.payload.event_type == "cert_expiring" and
+        event.payload.days_left is defined and
+        event.payload.days_left | int <= 7
+      action:
+        run_job_template:
+          name: Certificate Expiry Demo
+          organization: Default
+          job_args:
+            extra_vars:
+              cert_host: "{{ event.payload.host | default('') }}"
+              cert_port: "{{ event.payload.port | default(443) }}"
+              cert_url: "{{ event.payload.url | default('') }}"
+              cert_subject: "{{ event.payload.subject | default('') }}"
+              cert_days_left: "{{ event.payload.days_left }}"
+              cert_not_after: "{{ event.payload.not_after | default('') }}"
+              cert_event_source: webhook
